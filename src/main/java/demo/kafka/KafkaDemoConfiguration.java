@@ -27,6 +27,7 @@ import org.springframework.util.backoff.FixedBackOff;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 
 import demo.kafka.exception.KafkaDemoException;
+import demo.kafka.exception.KafkaDemoValidationException;
 import demo.kafka.mapper.MappingException;
 import demo.kafka.metrics.KafkaRetryMetricsListener;
 
@@ -56,7 +57,10 @@ public class KafkaDemoConfiguration {
                 kafkaTemplate,
                 (record, exception) -> new TopicPartition(record.topic() + ".DLT", record.partition()));
         DefaultErrorHandler errorHandler = new DefaultErrorHandler(recoverer, new FixedBackOff(200L, 2L));
-        errorHandler.addNotRetryableExceptions(KafkaDemoException.class, MappingException.class, IllegalArgumentException.class);
+        errorHandler.addNotRetryableExceptions(
+                KafkaDemoException.class,
+                KafkaDemoValidationException.class,
+                MappingException.class);
         errorHandler.setRetryListeners(metricsListener);
         return errorHandler;
     }

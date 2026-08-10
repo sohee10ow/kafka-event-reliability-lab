@@ -8,6 +8,7 @@ import demo.kafka.event.DemoInboundEvent;
 import demo.kafka.exception.DuplicateEventException;
 import demo.kafka.exception.KafkaDemoException;
 import demo.kafka.exception.KafkaDemoRetryableException;
+import demo.kafka.exception.KafkaDemoValidationException;
 import demo.kafka.lib.KafkaClient;
 import demo.kafka.properties.KafkaDemoProperties;
 import demo.kafka.repository.OutboxEventRepository;
@@ -47,7 +48,7 @@ public class DemoService {;
 
     @Transactional
     public void processIdempotent(String eventId, String key, DemoInboundEvent event) {
-        deduplicate(UUID.fromString(eventId));
+        deduplicate(parseEventId(eventId));
         callThirdparty(key, eventId);
         kafkaClient.sendMessage(key, event.getData());
     }
@@ -60,7 +61,7 @@ public class DemoService {;
 
     @Transactional
     public void processIdempotentAndOutbox(String eventId, String key, DemoInboundEvent event) {
-        deduplicate(UUID.fromString(eventId));
+        deduplicate(parseEventId(eventId));
         callThirdparty(key, eventId);
         writeOutboxEvent(event.getData());
     }
@@ -72,6 +73,14 @@ public class DemoService {;
         } catch (DataIntegrityViolationException e) {
             log.warn("Event already processed: {}", eventId);
             throw new DuplicateEventException(eventId);
+        }
+    }
+
+    private UUID parseEventId(String eventId) {
+        try {
+            return UUID.fromString(eventId);
+        } catch (IllegalArgumentException e) {
+            throw new KafkaDemoValidationException("Invalid event ID: " + eventId, e);
         }
     }
 
