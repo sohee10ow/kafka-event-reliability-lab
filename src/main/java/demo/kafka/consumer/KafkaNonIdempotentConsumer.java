@@ -33,13 +33,8 @@ public class KafkaNonIdempotentConsumer {
         metrics.recordRetry(topic, deliveryAttempt);
         log.debug("Received message [" +counter.get()+ "] - key: " + key + " - payload: " + payload);
         Timer.Sample sample = metrics.start();
-        String result = "error";
-        try {
-            DemoInboundEvent event = JsonMapper.readFromJson(payload, DemoInboundEvent.class);
-            demoRetryService.processNonIdempotent(key, event);
-            result = "success";
-        } finally {
-            metrics.recordCompleted(sample, topic, result);
-        }
+        DemoInboundEvent event = JsonMapper.readFromJson(payload, DemoInboundEvent.class);
+        demoRetryService.processNonIdempotent(key, event);
+        metrics.recordCompleted(sample, topic, "success");
     }
 }

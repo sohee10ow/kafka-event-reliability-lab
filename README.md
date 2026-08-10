@@ -89,7 +89,7 @@ Debezium connector 등록 파일은 `connector/kafka-idempotent-consumer-demo-co
 - 영구 5xx는 총 3회 시도 후 DLT 1건, DB 트랜잭션 rollback
 - 429 후 성공은 재시도, 400·malformed payload·invalid event ID는 무재시도 DLT
 - 장애 해제 후 같은 event ID로 DLT payload 재투입 시 outbox 1건
-- 2개 consumer 인스턴스와 poll timeout/재전달에서도 멱등 outbox 1건
+- 2개 consumer 인스턴스와 poll timeout을 넘는 지연 component 시나리오에서 outbox 1건
 - 메트릭 태그가 `topic`, `result`로 제한됨
 
 실행 환경과 실제 결과는 [reports/verification.md](reports/verification.md)에 기록했습니다.

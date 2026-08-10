@@ -36,17 +36,14 @@ public class KafkaIdempotentConsumerWithOutbox {
         metrics.recordRetry(topic, deliveryAttempt);
         log.debug("Received message [" +counter.get()+ "] - eventId: "+eventId+" - key: " + key + " - payload: " + payload);
         Timer.Sample sample = metrics.start();
-        String result = "error";
         try {
             DemoInboundEvent event = JsonMapper.readFromJson(payload, DemoInboundEvent.class);
             demoRetryService.processIdempotentAndOutbox(eventId, key, event);
-            result = "success";
+            metrics.recordCompleted(sample, topic, "success");
         } catch (DuplicateEventException e) {
             // Update consumer offsets to ensure event is not again redelivered.
-            result = "duplicate";
+            metrics.recordCompleted(sample, topic, "duplicate");
             log.debug("Duplicate message received: "+ e.getMessage());
-        } finally {
-            metrics.recordCompleted(sample, topic, result);
         }
     }
 }

@@ -9,6 +9,7 @@ import java.util.concurrent.TimeUnit;
 
 import com.github.tomakehurst.wiremock.stubbing.Scenario;
 import demo.kafka.lib.KafkaClient;
+import demo.kafka.exception.KafkaDemoRetryableException;
 import demo.kafka.repository.OutboxEventRepository;
 import demo.kafka.repository.ProcessedEventRepository;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -92,6 +93,7 @@ class KafkaEventReliabilityIntegrationTest extends IntegrationTestBase {
         stubWiremock(url, 200, "Success", "transient", "success", "done");
         double retriesBefore = counter("kafka.consumer.retry", "topic", INBOUND_TOPIC);
         double dltBefore = counter("kafka.consumer.dlt", "topic", INBOUND_TOPIC);
+        double successBefore = counter("kafka.consumer.processing", "topic", INBOUND_TOPIC, "result", "success");
 
         sendMessage(INBOUND_TOPIC, eventId, key, buildDemoInboundEvent(key));
 
@@ -102,6 +104,8 @@ class KafkaEventReliabilityIntegrationTest extends IntegrationTestBase {
                 .withHeader(IDEMPOTENCY_KEY, com.github.tomakehurst.wiremock.client.WireMock.equalTo(eventId)));
         assertThat(counter("kafka.consumer.retry", "topic", INBOUND_TOPIC) - retriesBefore, equalTo(2.0));
         assertThat(counter("kafka.consumer.dlt", "topic", INBOUND_TOPIC) - dltBefore, equalTo(0.0));
+        assertThat(counter("kafka.consumer.processing", "topic", INBOUND_TOPIC, "result", "success") - successBefore, equalTo(1.0));
+        assertThat(meterRegistry.find("kafka.consumer.processing").tag("result", "error").counter(), equalTo(null));
         assertThat(dltReceiver.records.poll(500, TimeUnit.MILLISECONDS), equalTo(null));
     }
 
@@ -125,6 +129,7 @@ class KafkaEventReliabilityIntegrationTest extends IntegrationTestBase {
         assertThat(intHeaderValue(dltRecord, KafkaHeaders.DLT_ORIGINAL_PARTITION), equalTo(sendResult.getRecordMetadata().partition()));
         assertThat(longHeaderValue(dltRecord, KafkaHeaders.DLT_ORIGINAL_OFFSET), equalTo(sendResult.getRecordMetadata().offset()));
         assertThat(headerValue(dltRecord, KafkaHeaders.DLT_EXCEPTION_FQCN), notNullValue());
+        assertThat(headerValue(dltRecord, KafkaHeaders.DLT_EXCEPTION_CAUSE_FQCN), equalTo(KafkaDemoRetryableException.class.getName()));
         verify(exactly(3), getRequestedFor(urlEqualTo(url))
                 .withHeader(IDEMPOTENCY_KEY, com.github.tomakehurst.wiremock.client.WireMock.equalTo(eventId)));
         assertThat(counter("kafka.consumer.retry", "topic", INBOUND_TOPIC) - retriesBefore, equalTo(2.0));
@@ -132,6 +137,13 @@ class KafkaEventReliabilityIntegrationTest extends IntegrationTestBase {
         assertThat(processedEventRepository.findById(UUID.fromString(eventId)).isEmpty(), equalTo(true));
         assertThat(outboxEventRepository.count(), equalTo(0L));
         assertThat(dltReceiver.records.poll(500, TimeUnit.MILLISECONDS), equalTo(null));
+
+        String followUpKey = UUID.randomUUID().toString();
+        String followUpEventId = UUID.randomUUID().toString();
+        stubWiremock("/api/kafkaidempotentconsumerdemo/" + followUpKey, 200, "Success");
+        sendMessage(INBOUND_TOPIC, followUpEventId, followUpKey, buildDemoInboundEvent(followUpKey));
+        Awaitility.await().atMost(10, TimeUnit.SECONDS)
+                .until(outboxEventRepository::count, equalTo(1L));
     }
 
     @Test
@@ -211,12 +223,14 @@ class KafkaEventReliabilityIntegrationTest extends IntegrationTestBase {
     @Test
     void malformedPayloadIsNotRetriedAndIsPublishedToDlt() throws Exception {
         String eventId = UUID.randomUUID().toString();
+        double retriesBefore = counter("kafka.consumer.retry", "topic", INBOUND_TOPIC);
 
         sendRawMessage(INBOUND_TOPIC, eventId, "malformed", "{not-json");
 
         ConsumerRecord<String, String> dltRecord = dltReceiver.records.poll(10, TimeUnit.SECONDS);
         assertThat(dltRecord, notNullValue());
         assertThat(headerValue(dltRecord, KafkaClient.EVENT_ID_HEADER_KEY), equalTo(eventId));
+        assertThat(counter("kafka.consumer.retry", "topic", INBOUND_TOPIC) - retriesBefore, equalTo(0.0));
         assertThat(processedEventRepository.findById(UUID.fromString(eventId)).isEmpty(), equalTo(true));
         assertThat(outboxEventRepository.count(), equalTo(0L));
     }

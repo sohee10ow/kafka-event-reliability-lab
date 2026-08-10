@@ -17,7 +17,7 @@
 | 장애 처리 | listener 내부 일반 예외 log-and-swallow | `DefaultErrorHandler`, 최대 2회 재시도, `<topic>.DLT` 격리 |
 | 관측 | 애플리케이션 로그 | 처리/중복/재시도/DLT/처리 시간 Micrometer 메트릭 |
 | 검증 | 기본 integration test, 2인스턴스 component test | 8개 reliability integration test와 3개 metric unit test |
-| 실행성 | 시스템 Maven 필요 | Maven Wrapper 3.3.4, JDK 17 고정, 의존성 POM 호환성 보완 |
+| 실행성 | 시스템 Maven 필요 | Maven Wrapper 3.3.4 추가, JDK 17로 검증, 의존성 POM 호환성 보완 |
 
 ## 변경 파일
 

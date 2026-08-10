@@ -43,7 +43,7 @@ JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-17.jdk/Contents/Home \
 | Docker idempotent component | 2 | 통과 |
 | Docker transactional outbox component | 2 | 통과 |
 
-Docker component test는 서비스 2개 인스턴스를 기동했습니다. non-idempotent 시나리오는 재전달 결과 2건, idempotent 시나리오는 1건, Debezium CDC outbox 시나리오는 각각 1건을 확인했습니다.
+Docker component test는 서비스 2개 인스턴스를 기동했습니다. component-test-framework의 poll timeout 초과 지연 시나리오에서 non-idempotent 출력 2건과 idempotent 출력 1건을 확인했고, Debezium CDC outbox 테스트 두 시나리오는 각각 출력 1건을 확인했습니다. 테스트는 출력 건수를 단언하며 특정 인스턴스로의 재전달 자체를 직접 단언하지는 않습니다.
 
 ## 테스트로 증명한 계약
 

@@ -42,4 +42,4 @@ event ID는 값의 수가 계속 증가해 시계열 비용과 조회 성능을 
 
 ### 대규모 트래픽에서 검증했나요?
 
-아닙니다. Embedded Kafka와 Docker 2인스턴스에서 실패·리밸런싱·CDC를 재현했습니다. 대규모 성능이나 Kubernetes 운영 경험으로 주장하지 않습니다.
+아닙니다. Embedded Kafka로 실패 분류를 검증하고 Docker 2인스턴스에서 poll timeout 초과 지연과 CDC 시나리오를 실행했습니다. 대규모 성능이나 Kubernetes 운영 경험으로 주장하지 않습니다.
