@@ -16,9 +16,14 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestTemplate;
@@ -43,20 +48,20 @@ public class DemoService {;
     @Transactional
     public void processIdempotent(String eventId, String key, DemoInboundEvent event) {
         deduplicate(UUID.fromString(eventId));
-        callThirdparty(key);
+        callThirdparty(key, eventId);
         kafkaClient.sendMessage(key, event.getData());
     }
 
     @Transactional
     public void processNonIdempotent(String key, DemoInboundEvent event) {
-        callThirdparty(key);
+        callThirdparty(key, null);
         kafkaClient.sendMessage(key, event.getData());
     }
 
     @Transactional
     public void processIdempotentAndOutbox(String eventId, String key, DemoInboundEvent event) {
         deduplicate(UUID.fromString(eventId));
-        callThirdparty(key);
+        callThirdparty(key, eventId);
         writeOutboxEvent(event.getData());
     }
 
@@ -70,10 +75,18 @@ public class DemoService {;
         }
     }
 
-    private void callThirdparty(String key) {
+    private void callThirdparty(String key, String eventId) {
         RestTemplate restTemplate = new RestTemplate();
         try {
-            ResponseEntity<String> response = restTemplate.getForEntity(properties.getThirdpartyEndpoint() + "/" + key, String.class);
+            HttpHeaders headers = new HttpHeaders();
+            if (eventId != null) {
+                headers.set("Idempotency-Key", eventId);
+            }
+            ResponseEntity<String> response = restTemplate.exchange(
+                    properties.getThirdpartyEndpoint() + "/" + key,
+                    HttpMethod.GET,
+                    new HttpEntity<>(headers),
+                    String.class);
             if (response.getStatusCodeValue() != 200) {
                 throw new RuntimeException("error " + response.getStatusCodeValue());
             }
@@ -81,6 +94,12 @@ public class DemoService {;
         } catch (HttpServerErrorException e) {
             log.error("Error calling thirdparty api, returned an (" + e.getClass().getName() + ") with an error code of " + e.getRawStatusCode(), e);   // e.getRawStatusCode()
             throw new KafkaDemoRetryableException(e);
+        } catch (HttpClientErrorException e) {
+            log.error("Error calling thirdparty api, returned an (" + e.getClass().getName() + ") with an error code of " + e.getRawStatusCode(), e);
+            if (e.getStatusCode() == HttpStatus.TOO_MANY_REQUESTS) {
+                throw new KafkaDemoRetryableException(e);
+            }
+            throw new KafkaDemoException(e);
         } catch (ResourceAccessException e) {
             log.error("Error calling thirdparty api, returned an (" + e.getClass().getName() + ")", e);
             throw new KafkaDemoRetryableException(e);

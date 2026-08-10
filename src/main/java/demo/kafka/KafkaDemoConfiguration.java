@@ -6,6 +6,7 @@ import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.producer.ProducerConfig;
+import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.springframework.beans.factory.annotation.Value;
@@ -20,7 +21,14 @@ import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
 import org.springframework.kafka.core.DefaultKafkaProducerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.core.ProducerFactory;
+import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
+import org.springframework.kafka.listener.DefaultErrorHandler;
+import org.springframework.util.backoff.FixedBackOff;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
+
+import demo.kafka.exception.KafkaDemoException;
+import demo.kafka.mapper.MappingException;
+import demo.kafka.metrics.KafkaRetryMetricsListener;
 
 @Slf4j
 @EntityScan("demo.kafka.domain")
@@ -31,10 +39,26 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
 public class KafkaDemoConfiguration {
 
     @Bean
-    public ConcurrentKafkaListenerContainerFactory<String, String> kafkaListenerContainerFactory(final ConsumerFactory<String, String> consumerFactory) {
+    public ConcurrentKafkaListenerContainerFactory<String, String> kafkaListenerContainerFactory(
+            final ConsumerFactory<String, String> consumerFactory,
+            final DefaultErrorHandler kafkaErrorHandler) {
         final ConcurrentKafkaListenerContainerFactory<String, String> factory = new ConcurrentKafkaListenerContainerFactory();
         factory.setConsumerFactory(consumerFactory);
+        factory.setCommonErrorHandler(kafkaErrorHandler);
+        factory.getContainerProperties().setDeliveryAttemptHeader(true);
         return factory;
+    }
+
+    @Bean
+    public DefaultErrorHandler kafkaErrorHandler(final KafkaTemplate<String, String> kafkaTemplate,
+                                                  final KafkaRetryMetricsListener metricsListener) {
+        DeadLetterPublishingRecoverer recoverer = new DeadLetterPublishingRecoverer(
+                kafkaTemplate,
+                (record, exception) -> new TopicPartition(record.topic() + ".DLT", record.partition()));
+        DefaultErrorHandler errorHandler = new DefaultErrorHandler(recoverer, new FixedBackOff(200L, 2L));
+        errorHandler.addNotRetryableExceptions(KafkaDemoException.class, MappingException.class, IllegalArgumentException.class);
+        errorHandler.setRetryListeners(metricsListener);
+        return errorHandler;
     }
 
     @Bean

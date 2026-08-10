@@ -80,6 +80,10 @@ public abstract class IntegrationTestBase {
 
     SendResult sendMessage(String topic, String eventId, String key, DemoInboundEvent event) throws Exception {
         String payload = JsonMapper.writeToJson(event);
+        return sendRawMessage(topic, eventId, key, payload);
+    }
+
+    SendResult sendRawMessage(String topic, String eventId, String key, String payload) throws Exception {
         List<Header> headers = new ArrayList<>();
         headers.add(new RecordHeader(KafkaClient.EVENT_ID_HEADER_KEY, eventId != null ? eventId.getBytes() : null));
         final ProducerRecord<Long, String> record = new ProducerRecord(topic, null, key, payload, headers);
