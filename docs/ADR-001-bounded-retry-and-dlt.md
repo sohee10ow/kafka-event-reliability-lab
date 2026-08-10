@@ -15,7 +15,7 @@ Spring Kafka의 `DefaultErrorHandler`와 `DeadLetterPublishingRecoverer`를 공�
 - 429 이외 4xx, JSON 매핑, event ID 검증: 재시도 없이 DLT
 - 재시도 소진: 같은 partition의 `<원본-topic>.DLT`
 - 중복 event ID: 이미 처리된 성공으로 간주하고 offset 진행
-- 외부 호출: 모든 재시도에 같은 event ID를 `Idempotency-Key`로 전달
+- 외부 호출: 멱등 경로는 event ID, non-idempotent 경로는 Kafka `topic:partition:offset`을 사용해 모든 재시도에 같은 `Idempotency-Key`를 전달
 
 ## 이유
 

@@ -54,8 +54,8 @@ public class DemoService {;
     }
 
     @Transactional
-    public void processNonIdempotent(String key, DemoInboundEvent event) {
-        callThirdparty(key, null);
+    public void processNonIdempotent(String key, String idempotencyKey, DemoInboundEvent event) {
+        callThirdparty(key, idempotencyKey);
         kafkaClient.sendMessage(key, event.getData());
     }
 

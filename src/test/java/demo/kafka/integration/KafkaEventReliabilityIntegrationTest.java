@@ -138,10 +138,16 @@ class KafkaEventReliabilityIntegrationTest extends IntegrationTestBase {
         assertThat(outboxEventRepository.count(), equalTo(0L));
         assertThat(dltReceiver.records.poll(500, TimeUnit.MILLISECONDS), equalTo(null));
 
-        String followUpKey = UUID.randomUUID().toString();
+        String followUpKey = key;
         String followUpEventId = UUID.randomUUID().toString();
+        resetWiremock();
         stubWiremock("/api/kafkaidempotentconsumerdemo/" + followUpKey, 200, "Success");
-        sendMessage(INBOUND_TOPIC, followUpEventId, followUpKey, buildDemoInboundEvent(followUpKey));
+        SendResult followUpResult = sendMessage(
+                INBOUND_TOPIC,
+                followUpEventId,
+                followUpKey,
+                buildDemoInboundEvent(followUpKey));
+        assertThat(followUpResult.getRecordMetadata().partition(), equalTo(sendResult.getRecordMetadata().partition()));
         Awaitility.await().atMost(10, TimeUnit.SECONDS)
                 .until(outboxEventRepository::count, equalTo(1L));
     }

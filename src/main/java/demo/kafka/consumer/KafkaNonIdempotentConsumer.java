@@ -27,6 +27,8 @@ public class KafkaNonIdempotentConsumer {
     @KafkaListener(topics = "demo-non-idempotent-inbound-topic", groupId = "kafkaConsumerGroup", containerFactory = "kafkaListenerContainerFactory")
     public void listen(@Header(KafkaHeaders.RECEIVED_KEY) String key,
                        @Header(KafkaHeaders.RECEIVED_TOPIC) String topic,
+                       @Header(KafkaHeaders.RECEIVED_PARTITION) int partition,
+                       @Header(KafkaHeaders.OFFSET) long offset,
                        @Header(value = KafkaHeaders.DELIVERY_ATTEMPT, required = false) Integer deliveryAttempt,
                        @Payload final String payload) {
         counter.getAndIncrement();
@@ -34,7 +36,8 @@ public class KafkaNonIdempotentConsumer {
         log.debug("Received message [" +counter.get()+ "] - key: " + key + " - payload: " + payload);
         Timer.Sample sample = metrics.start();
         DemoInboundEvent event = JsonMapper.readFromJson(payload, DemoInboundEvent.class);
-        demoRetryService.processNonIdempotent(key, event);
+        String idempotencyKey = topic + ":" + partition + ":" + offset;
+        demoRetryService.processNonIdempotent(key, idempotencyKey, event);
         metrics.recordCompleted(sample, topic, "success");
     }
 }

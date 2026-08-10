@@ -39,7 +39,7 @@ flowchart LR
 | JSON 매핑·event ID 검증 오류 | 즉시 DLT | 1 |
 | 동일 event ID | 중복으로 기록하고 정상 종료 | 1 |
 
-DLT 이름은 `<원본-topic>.DLT`이며 원본 topic, partition, offset, event ID, 예외 유형 헤더를 보존합니다. DLT topic은 원본 topic 이상의 partition 수를 가져야 합니다.
+DLT 이름은 `<원본-topic>.DLT`이며 원본 topic, partition, offset, event ID, 예외 유형 헤더를 보존합니다. DLT topic은 원본 topic 이상의 partition 수를 가져야 합니다. 멱등 consumer는 event ID를, 원본의 non-idempotent consumer는 Kafka `topic:partition:offset` 레코드 좌표를 외부 호출의 안정적인 `Idempotency-Key`로 사용합니다.
 
 ## 관측 가능성
 

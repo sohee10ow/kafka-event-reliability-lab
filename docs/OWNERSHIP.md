@@ -13,7 +13,7 @@
 |---|---|---|
 | 멱등 소비 | `processed_event` PK와 `saveAndFlush`로 중복 차단 | 중복만 정상 완료하고 일반 예외는 error handler로 전달, 결과 메트릭 추가 |
 | Outbox | DB 트랜잭션에 outbox 저장, Debezium CDC 발행 | 실패 시 processed/outbox 동시 rollback을 DLT 테스트로 증명 |
-| 외부 연동 | WireMock HTTP 호출 | event ID 기반 `Idempotency-Key`, 5xx/429/연결 오류와 4xx 분류 |
+| 외부 연동 | WireMock HTTP 호출 | event ID 또는 Kafka 레코드 좌표 기반 `Idempotency-Key`, 5xx/429/연결 오류와 4xx 분류 |
 | 장애 처리 | listener 내부 일반 예외 log-and-swallow | `DefaultErrorHandler`, 최대 2회 재시도, `<topic>.DLT` 격리 |
 | 관측 | 애플리케이션 로그 | 처리/중복/재시도/DLT/처리 시간 Micrometer 메트릭 |
 | 검증 | 기본 integration test, 2인스턴스 component test | 8개 reliability integration test와 3개 metric unit test |
