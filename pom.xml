@@ -85,6 +85,18 @@
 			<version>4.0.1</version>
 			<scope>test</scope>
 		</dependency>
+		<!--
+			The Spring Cloud Contract POM references a retired Restlet repository
+			that now returns HTML for missing artifacts, so Maven drops its transitive
+			dependencies. Declare the runtime support used by @AutoConfigureWireMock
+			directly to keep the original integration tests reproducible.
+		-->
+		<dependency>
+			<groupId>org.springframework.cloud</groupId>
+			<artifactId>spring-cloud-test-support</artifactId>
+			<version>4.0.1</version>
+			<scope>test</scope>
+		</dependency>
 		<dependency>
 			<groupId>org.springframework.kafka</groupId>
 			<artifactId>spring-kafka-test</artifactId>
