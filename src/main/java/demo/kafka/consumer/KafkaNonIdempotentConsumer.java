@@ -3,10 +3,10 @@ package demo.kafka.consumer;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import demo.kafka.event.DemoInboundEvent;
-import demo.kafka.exception.DuplicateEventException;
-import demo.kafka.exception.Retryable;
 import demo.kafka.mapper.JsonMapper;
+import demo.kafka.metrics.KafkaProcessingMetrics;
 import demo.kafka.service.DemoService;
+import io.micrometer.core.instrument.Timer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -22,23 +22,22 @@ public class KafkaNonIdempotentConsumer {
 
     final AtomicInteger counter = new AtomicInteger();
     final DemoService demoRetryService;
+    final KafkaProcessingMetrics metrics;
 
     @KafkaListener(topics = "demo-non-idempotent-inbound-topic", groupId = "kafkaConsumerGroup", containerFactory = "kafkaListenerContainerFactory")
-    public void listen(@Header(KafkaHeaders.RECEIVED_KEY) String key, @Payload final String payload) {
+    public void listen(@Header(KafkaHeaders.RECEIVED_KEY) String key,
+                       @Header(KafkaHeaders.RECEIVED_TOPIC) String topic,
+                       @Header(KafkaHeaders.RECEIVED_PARTITION) int partition,
+                       @Header(KafkaHeaders.OFFSET) long offset,
+                       @Header(value = KafkaHeaders.DELIVERY_ATTEMPT, required = false) Integer deliveryAttempt,
+                       @Payload final String payload) {
         counter.getAndIncrement();
+        metrics.recordRetry(topic, deliveryAttempt);
         log.debug("Received message [" +counter.get()+ "] - key: " + key + " - payload: " + payload);
-        try {
-            DemoInboundEvent event = JsonMapper.readFromJson(payload, DemoInboundEvent.class);
-            demoRetryService.processNonIdempotent(key, event);
-        } catch (DuplicateEventException e) {
-            // Update consumer offsets to ensure event is not again redelivered.
-            log.debug("Duplicate message received: "+ e.getMessage());
-        } catch (Exception e) {
-            if (e instanceof Retryable) {
-                log.debug("Throwing retryable exception.");
-                throw e;
-            }
-            log.error("Error processing message: " + e.getMessage());
-        }
+        Timer.Sample sample = metrics.start();
+        DemoInboundEvent event = JsonMapper.readFromJson(payload, DemoInboundEvent.class);
+        String idempotencyKey = topic + ":" + partition + ":" + offset;
+        demoRetryService.processNonIdempotent(key, idempotencyKey, event);
+        metrics.recordCompleted(sample, topic, "success");
     }
 }
